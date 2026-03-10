@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PR Governance Radar PoC</title>
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --ink: #1e293b;
+      --muted: #64748b;
+      --high: #dc2626;
+      --med: #ea580c;
+      --info: #059669;
+      --line: #e2e8f0;
+    }
+    body { margin: 0; font-family: "Segoe UI", Tahoma, sans-serif; background: var(--bg); color: var(--ink); }
+    .wrap { max-width: 1100px; margin: 24px auto; padding: 0 16px; }
+    h1 { margin: 0 0 8px; }
+    p { color: var(--muted); }
+    .row { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin: 16px 0; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .high { background: #fee2e2; color: var(--high); }
+    .medium { background: #ffedd5; color: var(--med); }
+    .informational { background: #d1fae5; color: var(--info); }
+    table { width: 100%; border-collapse: collapse; background: var(--card); border-radius: 10px; overflow: hidden; }
+    th, td { padding: 10px; border-bottom: 1px solid var(--line); text-align: left; font-size: 14px; }
+    button { border: 0; background: #0f172a; color: #fff; padding: 9px 12px; border-radius: 8px; cursor: pointer; }
+    code { background: #eef2ff; padding: 2px 6px; border-radius: 6px; }
+    @media (max-width: 900px) { .row { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PR Governance Radar PoC</h1>
+    <p>Bot-first governance signals with passive dashboard view (local in-memory data).</p>
+    <button id="load">Load Sample Data</button>
+    <p id="status"></p>
+    <div class="row">
+      <div class="card"><strong>PR Count</strong><div id="prCount">0</div></div>
+      <div class="card"><strong>Severity Distribution</strong><div id="severity"></div></div>
+      <div class="card"><strong>Top Signals</strong><div id="signals"></div></div>
+    </div>
+    <h2>PR Summaries</h2>
+    <table>
+      <thead>
+        <tr><th>Repository</th><th>PR</th><th>Author</th><th>Top Severity</th><th>Score</th><th>Signals</th><th>Investigation</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <script>
+    async function refresh() {
+      const org = await fetch('/api/dashboard/org/trends').then(r => r.json());
+      const prs = await fetch('/api/dashboard/prs').then(r => r.json());
+      document.getElementById('prCount').textContent = org.pr_count ?? 0;
+      document.getElementById('severity').innerHTML =
+        Object.entries(org.severity_distribution || {}).map(([k,v]) => `<div><span class="badge ${k}">${k}</span> ${v}</div>`).join('') || 'No data';
+      document.getElementById('signals').innerHTML =
+        Object.entries(org.signal_distribution || {}).slice(0,5).map(([k,v]) => `<div><code>${k}</code> ${v}</div>`).join('') || 'No data';
+      const rows = prs.items || [];
+      document.getElementById('rows').innerHTML = rows.map(r => `
+        <tr>
+          <td>${r.repository}</td>
+          <td>#${r.pr_number}</td>
+          <td>${r.author}</td>
+          <td><span class="badge ${r.top_severity}">${r.top_severity}</span></td>
+          <td>${r.score}</td>
+          <td>${r.signal_count}</td>
+          <td><a href="/api/prs/${r.repository}/${r.pr_number}/investigation" target="_blank">open</a></td>
+        </tr>
+      `).join('');
+    }
+    document.getElementById('load').onclick = async () => {
+      const res = await fetch('/api/demo/load-sample', { method: 'POST' }).then(r => r.json());
+      document.getElementById('status').textContent = `Loaded ${res.prs_loaded} PRs / ${res.events_loaded} events for ${res.repository}`;
+      await refresh();
+    };
+    refresh();
+  </script>
+</body>
+</html>
